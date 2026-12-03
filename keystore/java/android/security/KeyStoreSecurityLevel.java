@@ -19,11 +19,9 @@ package android.security;
 import android.annotation.NonNull;
 import android.app.compat.CompatChanges;
 import android.hardware.security.keymint.KeyParameter;
-import android.hardware.security.keymint.Tag;
 import android.os.Binder;
 import android.os.RemoteException;
 import android.os.ServiceSpecificException;
-import android.os.StrictMode;
 import android.security.keystore.BackendBusyException;
 import android.security.keystore.KeyStoreConnectException;
 import android.system.keystore2.AuthenticatorSpec;
@@ -33,8 +31,6 @@ import android.system.keystore2.KeyDescriptor;
 import android.system.keystore2.KeyMetadata;
 import android.system.keystore2.ResponseCode;
 import android.util.Log;
-
-import com.android.internal.util.custom.KeyboxImitationHooks;
 
 import java.util.Calendar;
 import java.util.Collection;
@@ -79,7 +75,6 @@ public class KeyStoreSecurityLevel {
      */
     public KeyStoreOperation createOperation(@NonNull KeyDescriptor keyDescriptor,
             Collection<KeyParameter> args) throws KeyStoreException {
-        StrictMode.noteDiskWrite();
         while (true) {
             try {
                 CreateOperationResponse createOperationResponse =
@@ -147,26 +142,6 @@ public class KeyStoreSecurityLevel {
     public KeyMetadata generateKey(@NonNull KeyDescriptor descriptor, KeyDescriptor attestationKey,
             Collection<KeyParameter> args, int flags, byte[] entropy)
             throws KeyStoreException {
-        StrictMode.noteDiskWrite();
-
-        int algorithm = -1;
-        byte[] attestationChallenge = null;
-
-        for (KeyParameter kp : args) {
-            switch (kp.tag) {
-		case Tag.ALGORITHM:
-		algorithm = kp.value.getAlgorithm();
-		break;
-		case Tag.ATTESTATION_CHALLENGE:
-		attestationChallenge = kp.value.getBlob();
-		break;
-            }
-        }
-
-        KeyboxImitationHooks.putAlgo(algorithm);
-        KeyboxImitationHooks.setAttestationFlag(attestationChallenge != null);
-        KeyboxImitationHooks.setAttestKeyFlag(attestationKey != null);
-
         return handleExceptions(() -> mSecurityLevel.generateKey(
                 descriptor, attestationKey, args.toArray(new KeyParameter[args.size()]),
                 flags, entropy));
@@ -188,8 +163,6 @@ public class KeyStoreSecurityLevel {
     public KeyMetadata importKey(KeyDescriptor descriptor, KeyDescriptor attestationKey,
             Collection<KeyParameter> args, int flags, byte[] keyData)
             throws KeyStoreException {
-        StrictMode.noteDiskWrite();
-
         return handleExceptions(() -> mSecurityLevel.importKey(descriptor, attestationKey,
                 args.toArray(new KeyParameter[args.size()]), flags, keyData));
     }
@@ -213,7 +186,6 @@ public class KeyStoreSecurityLevel {
             @NonNull byte[] wrappedKey, byte[] maskingKey,
             Collection<KeyParameter> args, @NonNull AuthenticatorSpec[] authenticatorSpecs)
             throws KeyStoreException {
-        StrictMode.noteDiskWrite();
         KeyDescriptor keyDescriptor = new KeyDescriptor();
         keyDescriptor.alias = wrappedKeyDescriptor.alias;
         keyDescriptor.nspace = wrappedKeyDescriptor.nspace;
@@ -244,9 +216,5 @@ public class KeyStoreSecurityLevel {
         if (wasInterrupted) {
             Thread.currentThread().interrupt();
         }
-    }
-
-    public IKeystoreSecurityLevel getBinderInterface() {
-        return mSecurityLevel;
     }
 }
